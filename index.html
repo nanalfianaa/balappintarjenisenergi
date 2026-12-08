@@ -1,0 +1,2240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BALAP PINTAR - JENIS-JENIS ENERGI</title>
+
+  <!-- Font ramah anak & mudah dibaca dari jauh -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Three.js untuk visualisasi balap mobil 3D -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* =========================================================
+       RESET & PENGATURAN LAYAR PENUH 100vh / 100dvh (NO SCROLL)
+       ========================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      font-family: 'Fredoka', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #1e293b;
+    }
+
+    /* Kontainer utama 1 layar penuh: Arena 3D proporsional + Area Soal pendek & padat */
+    #app {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* =========================================================
+       BAGIAN ATAS: AREA JALAN 3D (OTOMATIS MENGISI RUANG LEGA)
+       ========================================================= */
+    #stage-area {
+      position: relative;
+      width: 100%;
+      flex: 1 1 56%;
+      min-height: 46%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #e0f2fe 100%);
+      border-bottom: 4px solid #facc15;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Layer popup teks melayang (HEBAT! +100 / COBA LAGI!) */
+    #floating-fx {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 15;
+    }
+
+    .fx-popup {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-weight: 800;
+      font-size: clamp(13px, 2.2vw, 24px);
+      white-space: nowrap;
+      padding: 4px 12px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      border: 2px solid #ffffff;
+      animation: floatUpPop 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .fx-popup.correct {
+      background: linear-gradient(135deg, #22c55e, #eab308);
+      color: #ffffff;
+    }
+
+    .fx-popup.wrong {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      color: #ffffff;
+    }
+
+    @keyframes floatUpPop {
+      0% { opacity: 0; transform: translate(-50%, 10%) scale(0.6); }
+      20% { opacity: 1; transform: translate(-50%, -45%) scale(1.12); }
+      75% { opacity: 1; transform: translate(-50%, -90%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(0.92); }
+    }
+
+    /* Baris judul & tombol kontrol di pojok kiri/atas 3D */
+    #top-bar {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      right: 170px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .game-title {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #1d4ed8, #2563eb 55%, #0284c7);
+      color: #fef08a;
+      font-weight: 700;
+      font-size: clamp(11px, 1.85vw, 22px);
+      letter-spacing: 0.4px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+      line-height: 1.15;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: clamp(10px, 1.3vw, 15px);
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.2);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: translateY(2px);
+    }
+
+    #btn-sound {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+    }
+
+    #btn-sound.muted {
+      background: linear-gradient(135deg, #64748b, #475569);
+    }
+
+    #btn-reset-top {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+    }
+
+    /* Tabel Skor di Pojok Kanan Atas */
+    #scoreboard {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(6px);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 12px;
+      padding: 4px 7px;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      min-width: clamp(140px, 16vw, 220px);
+    }
+
+    #scoreboard table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(9.5px, 1.15vw, 14px);
+      line-height: 1.22;
+    }
+
+    #scoreboard th {
+      color: #fde047;
+      font-weight: 700;
+      text-align: center;
+      padding: 1px 4px 3px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    #scoreboard th:first-child {
+      text-align: left;
+    }
+
+    #scoreboard td {
+      text-align: center;
+      padding: 1.5px 4px;
+      font-weight: 700;
+    }
+
+    #scoreboard td:first-child {
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .score-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1.5px solid #ffffff;
+      flex-shrink: 0;
+    }
+
+    /* Indikator Progres Balapan tipis di tepi bawah area 3D */
+    #race-progress {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 5px;
+      height: 14px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      border-radius: 999px;
+      z-index: 18;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+    }
+
+    .progress-car-marker {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: left 0.1s linear;
+    }
+
+    .progress-finish-flag {
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    /* =========================================================
+       BAGIAN BAWAH: AREA SOAL 4 GROUP (PENDEK, PADAT, TIDAK MELAR)
+       ========================================================= */
+    #quiz-area {
+      width: 100%;
+      flex: 0 1 auto;
+      max-height: 44%;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      padding: clamp(5px, 0.8vh, 10px) clamp(6px, 0.9vw, 12px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Default Landscape (iPad, Laptop, Proyektor): 4 kotak sejajar 1 baris */
+    #quiz-grid {
+      width: 100%;
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
+      gap: clamp(5px, 0.85vw, 12px);
+      min-height: 0;
+    }
+
+    /* Kartu Soal per Group */
+    .group-card {
+      background: #ffffff;
+      border-radius: clamp(10px, 1.2vw, 15px);
+      border: 3px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      position: relative;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    /* Tema warna masing-masing group */
+    .group-card[data-group="0"] { border-color: #eab308; background: #fefce8; }
+    .group-card[data-group="1"] { border-color: #22c55e; background: #f0fdf4; }
+    .group-card[data-group="2"] { border-color: #f97316; background: #fff7ed; }
+    .group-card[data-group="3"] { border-color: #3b82f6; background: #eff6ff; }
+
+    .group-card.boosting {
+      box-shadow: 0 0 0 3px #facc15, 0 0 18px rgba(250, 204, 21, 0.8);
+    }
+
+    .group-card.slowed {
+      box-shadow: 0 0 0 3px #ef4444, 0 0 14px rgba(239, 68, 68, 0.65);
+    }
+
+    /* Header Group (Pendek & Jelas) */
+    .group-header {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(3px, 0.55vh, 6px) clamp(6px, 0.8vw, 10px);
+      font-weight: 800;
+      font-size: clamp(10px, 1.25vw, 16px);
+      line-height: 1.1;
+      gap: 4px;
+    }
+
+    .group-card[data-group="0"] .group-header { background: linear-gradient(135deg, #facc15, #eab308); color: #422006; }
+    .group-card[data-group="1"] .group-header { background: linear-gradient(135deg, #22c55e, #16a34a); color: #ffffff; }
+    .group-card[data-group="2"] .group-header { background: linear-gradient(135deg, #fb923c, #ea580c); color: #ffffff; }
+    .group-card[data-group="3"] .group-header { background: linear-gradient(135deg, #60a5fa, #2563eb); color: #ffffff; }
+
+    .group-name {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .group-status {
+      font-size: clamp(9px, 1vw, 13px);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.18);
+      color: inherit;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .group-status.boost-badge {
+      background: #dc2626;
+      color: #fef08a;
+      animation: pulseBadge 0.45s infinite alternate;
+    }
+
+    .group-status.slow-badge {
+      background: #475569;
+      color: #fecaca;
+    }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    /* Kotak Teks Soal (Maksimal 2 baris, padat & mudah dibaca) */
+    /* Kotak Teks Soal (Maksimal 2 baris, pendek & mudah dibaca) */
+    .question-box {
+      flex: 0 0 auto;
+      padding: clamp(4px, 0.6vh, 7px) clamp(6px, 0.8vw, 10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: clamp(32px, 5.2vh, 50px);
+      background: rgba(255, 255, 255, 0.86);
+      border-bottom: 2px dashed rgba(148, 163, 184, 0.45);
+    }
+
+    .question-text {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      font-weight: 900;
+      color: #0f172a;
+      font-size: clamp(10.5px, 1.18vw, 16px);
+      line-height: 1.2;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    /* Grid Jawaban 2x2: A & B di atas, C & D di bawah — COMPACT & SELALU PENUH */
+    .options-grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(28px, clamp(34px, 5.2vh, 50px)));
+      gap: clamp(4px, 0.6vh, 7px);
+      padding: clamp(4px, 0.65vh, 8px);
+    }
+
+    .option-btn {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border: 2px solid rgba(15, 23, 42, 0.14);
+      border-radius: clamp(8px, 0.9vw, 12px);
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      box-shadow: 0 3px 0 #cbd5e1, 0 3px 6px rgba(15, 23, 42, 0.12);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: clamp(4px, 0.5vw, 7px);
+      padding: clamp(3px, 0.5vh, 6px) clamp(5px, 0.6vw, 9px);
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: left;
+      overflow: hidden;
+      touch-action: none;
+      transition: transform 0.08s ease, background 0.12s ease, box-shadow 0.08s ease;
+    }
+
+    .option-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #94a3b8;
+    }
+
+    .opt-letter {
+      flex: 0 0 auto;
+      width: clamp(18px, 1.9vw, 28px);
+      height: clamp(18px, 1.9vw, 28px);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: clamp(10px, 1.1vw, 15px);
+      color: #ffffff;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    .opt-letter.l-0 { background: #ef4444; }
+    .opt-letter.l-1 { background: #3b82f6; }
+    .opt-letter.l-2 { background: #10b981; }
+    .opt-letter.l-3 { background: #a855f7; }
+
+    .opt-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: clamp(10px, 1.12vw, 15.5px);
+      line-height: 1.12;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    /* Umpan balik instan tombol saat ditekan */
+    .option-btn.flash-correct {
+      background: linear-gradient(180deg, #4ade80, #16a34a) !important;
+      color: #ffffff !important;
+      border-color: #15803d !important;
+      box-shadow: 0 3px 0 #166534 !important;
+      transform: scale(0.97);
+    }
+
+    .option-btn.flash-wrong {
+      background: linear-gradient(180deg, #f87171, #dc2626) !important;
+      color: #ffffff !important;
+      border-color: #b91c1c !important;
+      box-shadow: 0 3px 0 #991b1b !important;
+      transform: scale(0.97);
+    }
+
+    /* =========================================================
+       RESPONSIF KHUSUS: HP PORTRAIT (2x2 KOTAK SOAL)
+       ========================================================= */
+    @media (max-aspect-ratio: 1/1), (max-width: 720px) and (orientation: portrait) {
+      #stage-area {
+        flex: 1 1 46%;
+        min-height: 42%;
+      }
+
+      #quiz-area {
+        max-height: 54%;
+      }
+
+      #quiz-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+      }
+
+      #top-bar {
+        right: 132px;
+        top: 4px;
+        left: 5px;
+        gap: 4px;
+      }
+
+      .game-title {
+        font-size: clamp(9.5px, 2.6vw, 14px);
+        padding: 3px 8px;
+      }
+
+      .ctrl-btn {
+        font-size: clamp(9px, 2.2vw, 12px);
+        padding: 3px 7px;
+      }
+
+      #scoreboard {
+        min-width: 122px;
+        padding: 3px 5px;
+        top: 4px;
+        right: 5px;
+      }
+
+      #scoreboard table {
+        font-size: clamp(8.5px, 2.2vw, 11px);
+      }
+
+      .group-card {
+        border-width: 2.5px;
+        border-radius: 10px;
+      }
+
+      .group-header {
+        padding: 2px 6px;
+        font-size: clamp(9.5px, 2.6vw, 13px);
+      }
+
+      .group-status {
+        font-size: clamp(8px, 2vw, 10px);
+        padding: 1px 5px;
+      }
+
+      .question-box {
+        padding: 3px 5px;
+        min-height: 28px;
+      }
+
+      .question-text {
+        font-size: clamp(9.5px, 2.4vw, 13px);
+        line-height: 1.12;
+      }
+
+      .options-grid {
+        padding: 3px;
+        gap: 3px;
+        grid-template-rows: repeat(2, minmax(24px, clamp(28px, 4.2vh, 38px)));
+      }
+
+      .option-btn {
+        padding: 2px 4px;
+        gap: 3px;
+        border-radius: 7px;
+        box-shadow: 0 2px 0 #cbd5e1;
+      }
+
+      .opt-letter {
+        width: clamp(16px, 4.2vw, 22px);
+        height: clamp(16px, 4.2vw, 22px);
+        font-size: clamp(9px, 2.3vw, 12px);
+      }
+
+      .opt-label {
+        font-size: clamp(9px, 2.35vw, 12.5px);
+        line-height: 1.08;
+      }
+    }
+
+    /* Layar Landscape Pendek (misal HP diputar miring) */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #stage-area {
+        flex: 1 1 48%;
+        min-height: 44%;
+      }
+      #quiz-area {
+        max-height: 52%;
+      }
+      .game-title {
+        font-size: 11px;
+        padding: 3px 9px;
+      }
+      .ctrl-btn {
+        font-size: 10px;
+        padding: 3px 8px;
+      }
+      #scoreboard table {
+        font-size: 9px;
+      }
+      .group-header {
+        padding: 2px 6px;
+        font-size: 10.5px;
+      }
+      .question-box {
+        padding: 2px 5px;
+        min-height: 26px;
+      }
+      .question-text {
+        font-size: 10px;
+        line-height: 1.12;
+      }
+      .options-grid {
+        padding: 3px;
+        gap: 3px;
+        grid-template-rows: repeat(2, minmax(22px, 32px));
+      }
+      .option-btn {
+        padding: 2px 5px;
+        gap: 4px;
+      }
+      .opt-letter {
+        width: 17px;
+        height: 17px;
+        font-size: 9.5px;
+      }
+      .opt-label {
+        font-size: 10px;
+      }
+    }
+
+    /* Layar Besar / Proyektor / PID (1440px ke atas) */
+    @media (min-width: 1440px) {
+      .question-text {
+        font-size: clamp(16px, 1.25vw, 20px);
+      }
+      .options-grid {
+        grid-template-rows: repeat(2, minmax(38px, 56px));
+      }
+      .opt-label {
+        font-size: clamp(15px, 1.15vw, 19px);
+      }
+      .opt-letter {
+        width: 30px;
+        height: 30px;
+        font-size: 16px;
+      }
+    }
+
+    /* =========================================================
+       OVERLAY MULAI & MODAL PODIUM JUARA
+       ========================================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+      border: 4px solid #facc15;
+      border-radius: 24px;
+      padding: clamp(16px, 3vw, 28px);
+      max-width: 680px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .modal-title {
+      font-size: clamp(20px, 3.6vw, 36px);
+      font-weight: 800;
+      color: #1d4ed8;
+      text-shadow: 0 2px 0 #fde047;
+      margin-bottom: 6px;
+    }
+
+    .modal-subtitle {
+      font-size: clamp(13px, 1.8vw, 18px);
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 14px;
+    }
+
+    .rules-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .rule-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 2px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: clamp(11px, 1.4vw, 15px);
+      font-weight: 700;
+    }
+
+    .big-action-btn {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      border-radius: 999px;
+      padding: clamp(10px, 1.8vh, 16px) clamp(26px, 4vw, 44px);
+      font-family: inherit;
+      font-size: clamp(16px, 2.4vw, 26px);
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #15803d, 0 10px 24px rgba(22, 163, 74, 0.45);
+      transition: transform 0.1s ease;
+    }
+
+    .big-action-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #15803d;
+    }
+
+    /* Podium Juara 1, 2, 3 */
+    .podium-wrap {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: clamp(8px, 2vw, 18px);
+      margin: 14px 0 12px;
+      padding-top: 10px;
+    }
+
+    .podium-slot {
+      flex: 1;
+      max-width: 175px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .podium-medal {
+      font-size: clamp(24px, 4vw, 42px);
+      line-height: 1;
+      margin-bottom: 4px;
+      animation: bounceTrophy 1s ease-in-out infinite alternate;
+    }
+
+    @keyframes bounceTrophy {
+      from { transform: translateY(0); }
+      to { transform: translateY(-6px); }
+    }
+
+    .podium-group-name {
+      font-weight: 800;
+      font-size: clamp(12px, 1.8vw, 18px);
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .podium-score-info {
+      font-size: clamp(10.5px, 1.35vw, 14px);
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+
+    .podium-block {
+      width: 100%;
+      border-radius: 14px 14px 6px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: clamp(16px, 2.5vw, 28px);
+      border: 3px solid #ffffff;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .podium-1 { height: clamp(86px, 14vh, 130px); background: linear-gradient(180deg, #facc15, #ca8a04); }
+    .podium-2 { height: clamp(64px, 10.5vh, 98px); background: linear-gradient(180deg, #cbd5e1, #64748b); }
+    .podium-3 { height: clamp(50px, 8.5vh, 78px); background: linear-gradient(180deg, #fb923c, #c2410c); }
+
+    .podium-fourth {
+      background: #f1f5f9;
+      border-radius: 12px;
+      padding: 6px 14px;
+      margin: 0 auto 14px;
+      display: inline-block;
+      font-size: clamp(11px, 1.4vw, 15px);
+      font-weight: 700;
+      color: #334155;
+      border: 2px solid #cbd5e1;
+    }
+
+    /* Confetti Layer saat Finish */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- =======================================================
+         AREA 3D BALAP MOBIL (40% TINGGI LAYAR)
+         ======================================================= -->
+    <section id="stage-area" aria-label="Arena Balap 3D">
+      <div id="canvas-container"></div>
+      <div id="floating-fx"></div>
+
+      <!-- Judul & Tombol Suara / Ulang -->
+      <div id="top-bar">
+        <div class="game-title">🏁 BALAP PINTAR - JENIS-JENIS ENERGI</div>
+        <button id="btn-sound" class="ctrl-btn" type="button" aria-label="Toggle Suara">🔊 SUARA ON</button>
+        <button id="btn-reset-top" class="ctrl-btn" type="button" aria-label="Mulai Ulang">🔄 ULANG</button>
+      </div>
+
+      <!-- Tabel Skor Pojok Kanan Atas -->
+      <div id="scoreboard" aria-label="Tabel Skor">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Benar</th>
+              <th>Skor</th>
+            </tr>
+          </thead>
+          <tbody id="score-tbody">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Progres Balapan Menuju Garis Finish -->
+      <div id="race-progress" aria-hidden="true">
+        <div class="progress-track" id="progress-track">
+          <div class="progress-car-marker" id="prog-0" style="background:#facc15; left:0%;"></div>
+          <div class="progress-car-marker" id="prog-1" style="background:#22c55e; left:0%;"></div>
+          <div class="progress-car-marker" id="prog-2" style="background:#f97316; left:0%;"></div>
+          <div class="progress-car-marker" id="prog-3" style="background:#3b82f6; left:0%;"></div>
+          <span class="progress-finish-flag">🏁</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         AREA SOAL 4 GROUP (60% TINGGI LAYAR — A,B,C,D PENUH)
+         ======================================================= -->
+    <section id="quiz-area" aria-label="Area Soal 4 Group">
+      <div id="quiz-grid">
+        <!-- 4 Kartu Group dibuat dinamis lewat JS -->
+      </div>
+    </section>
+  </div>
+
+  <!-- Overlay Mulai Cepat (Mobil di belakang SUDAH langsung melaju!) -->
+  <div id="start-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-title">🏎️ BALAP PINTAR 3D 🏁</div>
+      <div class="modal-subtitle">Tema: Jenis-Jenis Energi (SD Kelas 3)</div>
+      <div class="rules-pills">
+        <span class="rule-pill">👥 4 Group Rebutan Bersamaan</span>
+        <span class="rule-pill">🔥 Benar = Ngebut 3x (+100)</span>
+        <span class="rule-pill">🐢 Salah = Melambat</span>
+        <span class="rule-pill">🖐️ Multi-Touch 4 Jari Aktif</span>
+      </div>
+      <button id="btn-start" class="big-action-btn" type="button">🚀 MULAI BALAPAN!</button>
+    </div>
+  </div>
+
+  <!-- Modal Podium Juara 1, 2, 3 -->
+  <div id="podium-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-title">🏆 FINISH! SELAMAT PARA JUARA! 🎉</div>
+      <div class="modal-subtitle">Hasil Balap Pintar - Jenis-Jenis Energi</div>
+      <div class="podium-wrap" id="podium-wrap"></div>
+      <div class="podium-fourth" id="podium-fourth"></div>
+      <div>
+        <button id="btn-play-again" class="big-action-btn" type="button">🔄 MAIN LAGI</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <script>
+    /* =====================================================================
+       1. DATA SOAL (10 SOAL TETAP SESUAI KETENTUAN) & KONFIGURASI 4 GROUP
+       ===================================================================== */
+    const QUESTIONS = [
+      {
+        q: "Energi yang membuat kita bisa melihat benda adalah energi...",
+        options: ["Bunyi", "Cahaya", "Panas", "Gerak"],
+        correct: 1
+      },
+      {
+        q: "Matahari adalah sumber energi...",
+        options: ["Bunyi", "Gerak", "Cahaya dan Panas", "Listrik"],
+        correct: 2
+      },
+      {
+        q: "Saat menggosok telapak tangan, tangan menjadi hangat. Ini energi...",
+        options: ["Bunyi", "Cahaya", "Panas", "Listrik"],
+        correct: 2
+      },
+      {
+        q: "Kipas angin yang berputar menggunakan energi...",
+        options: ["Listrik", "Bunyi", "Cahaya", "Panas"],
+        correct: 0
+      },
+      {
+        q: "Bunyi gitar yang dipetik berasal dari energi...",
+        options: ["Panas", "Cahaya", "Bunyi", "Gerak"],
+        correct: 2
+      },
+      {
+        q: "Energi yang membuat mobil bisa berjalan adalah energi...",
+        options: ["Bunyi", "Cahaya", "Gerak", "Panas"],
+        correct: 2
+      },
+      {
+        q: "Lampu yang menyala menggunakan energi...",
+        options: ["Listrik", "Bunyi", "Panas", "Gerak"],
+        correct: 0
+      },
+      {
+        q: "Air mendidih mengeluarkan uap karena ada energi...",
+        options: ["Bunyi", "Cahaya", "Panas", "Listrik"],
+        correct: 2
+      },
+      {
+        q: "Saat bertepuk tangan, kita menghasilkan energi...",
+        options: ["Cahaya", "Bunyi", "Listrik", "Panas"],
+        correct: 1
+      },
+      {
+        q: "Bola yang ditendang memiliki energi...",
+        options: ["Gerak", "Bunyi", "Cahaya", "Listrik"],
+        correct: 0
+      }
+    ];
+
+    const LETTERS = ["A", "B", "C", "D"];
+
+    // Konfigurasi 4 mobil di 4 jalur berbeda
+    const GROUP_CONFIG = [
+      { id: 0, name: "Kuning", short: "G1 Kuning", colorHex: 0xfacc15, cssColor: "#facc15", laneX: -4.2, baseSpeed: 15.6 },
+      { id: 1, name: "Hijau",  short: "G2 Hijau",  colorHex: 0x22c55e, cssColor: "#22c55e", laneX: -1.4, baseSpeed: 15.9 },
+      { id: 2, name: "Orange", short: "G3 Orange", colorHex: 0xf97316, cssColor: "#f97316", laneX:  1.4, baseSpeed: 15.7 },
+      { id: 3, name: "Biru",   short: "G4 Biru",   colorHex: 0x3b82f6, cssColor: "#3b82f6", laneX:  4.2, baseSpeed: 15.8 }
+    ];
+
+    // Jarak total lomba menuju garis FINISH
+    const RACE_FINISH_DISTANCE = 1150;
+
+    /* =====================================================================
+       2. SISTEM SUARA WEB AUDIO API (TANPA URL EKSTERNAL)
+       - Suara mesin mobil pelan terus saat balapan
+       - Suara yeay saat benar, tutt saat salah, tepuk tangan saat finish
+       ===================================================================== */
+    class SoundManager {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.engineOsc = null;
+        this.engineOsc2 = null;
+        this.engineGain = null;
+        this.engineRunning = false;
+      }
+
+      initContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+        } catch (err) {
+          // Abaikan jika perangkat memblokir audio
+        }
+      }
+
+      unlockAndStartEngine() {
+        this.initContext();
+        if (this.enabled) {
+          this.startEngine();
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        this.initContext();
+        if (this.enabled) {
+          this.startEngine();
+        } else {
+          this.stopEngine();
+        }
+        return this.enabled;
+      }
+
+      startEngine() {
+        if (!this.enabled || !this.ctx || this.engineRunning) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc1.type = "sawtooth";
+          osc1.frequency.setValueAtTime(54, now);
+
+          osc2.type = "triangle";
+          osc2.frequency.setValueAtTime(108, now);
+
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(175, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.045, now + 0.35);
+
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc1.start();
+          osc2.start();
+
+          this.engineOsc = osc1;
+          this.engineOsc2 = osc2;
+          this.engineGain = gain;
+          this.engineRunning = true;
+        } catch (err) {
+          this.engineRunning = false;
+        }
+      }
+
+      updateEnginePitch(avgSpeedRatio) {
+        if (!this.engineRunning || !this.ctx || !this.engineOsc) return;
+        try {
+          const now = this.ctx.currentTime;
+          const baseFreq = 50 + avgSpeedRatio * 24;
+          this.engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.12);
+          this.engineOsc2.frequency.setTargetAtTime(baseFreq * 2.01, now, 0.12);
+        } catch (err) {}
+      }
+
+      stopEngine() {
+        if (!this.engineRunning) return;
+        try {
+          const now = this.ctx ? this.ctx.currentTime : 0;
+          if (this.engineGain && this.ctx) {
+            this.engineGain.gain.setTargetAtTime(0.0001, now, 0.06);
+          }
+          const o1 = this.engineOsc;
+          const o2 = this.engineOsc2;
+          setTimeout(() => {
+            try { if (o1) o1.stop(); } catch (e) {}
+            try { if (o2) o2.stop(); } catch (e) {}
+          }, 120);
+        } catch (err) {}
+        this.engineOsc = null;
+        this.engineOsc2 = null;
+        this.engineGain = null;
+        this.engineRunning = false;
+      }
+
+      // Suara "Yeay!" ceria + arpeggio lonceng naik saat jawaban BENAR
+      playCorrect() {
+        if (!this.enabled) return;
+        this.initContext();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+
+          // 1. Nada ceria naik (C5 - E5 - G5 - C6)
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = "triangle";
+            const start = now + idx * 0.065;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.3);
+          });
+
+          // 2. Efek vokal riang "Yeay!" dengan sapuan formant naik
+          const voiceOsc = this.ctx.createOscillator();
+          const bandpass = this.ctx.createBiquadFilter();
+          const voiceGain = this.ctx.createGain();
+          voiceOsc.type = "sawtooth";
+          voiceOsc.frequency.setValueAtTime(360, now + 0.05);
+          voiceOsc.frequency.exponentialRampToValueAtTime(590, now + 0.26);
+          bandpass.type = "bandpass";
+          bandpass.Q.setValueAtTime(4, now);
+          bandpass.frequency.setValueAtTime(900, now + 0.05);
+          bandpass.frequency.exponentialRampToValueAtTime(2100, now + 0.28);
+          voiceGain.gain.setValueAtTime(0.001, now + 0.05);
+          voiceGain.gain.linearRampToValueAtTime(0.11, now + 0.1);
+          voiceGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+          voiceOsc.connect(bandpass);
+          bandpass.connect(voiceGain);
+          voiceGain.connect(this.ctx.destination);
+          voiceOsc.start(now + 0.05);
+          voiceOsc.stop(now + 0.4);
+        } catch (err) {}
+      }
+
+      // Suara "Tutt!" lucu saat jawaban SALAH
+      playWrong() {
+        if (!this.enabled) return;
+        this.initContext();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(130, now + 0.32);
+
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(520, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        } catch (err) {}
+      }
+
+      // Suara tepuk tangan + fanfare kemenangan saat FINISH
+      playFinishApplause() {
+        if (!this.enabled) return;
+        this.initContext();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+
+          // Fanfare terompet kemenangan
+          const melody = [
+            { f: 523.25, t: 0.0, d: 0.14 },
+            { f: 659.25, t: 0.15, d: 0.14 },
+            { f: 783.99, t: 0.30, d: 0.14 },
+            { f: 1046.5, t: 0.46, d: 0.55 }
+          ];
+          melody.forEach((m) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(m.f, now + m.t);
+            gain.gain.setValueAtTime(0.001, now + m.t);
+            gain.gain.linearRampToValueAtTime(0.18, now + m.t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + m.t + m.d);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + m.t);
+            osc.stop(now + m.t + m.d + 0.02);
+          });
+
+          // Simulasi tepuk tangan meriah (deretan burst noise pendek)
+          const bufferSize = this.ctx.sampleRate * 0.12;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+          }
+
+          for (let c = 0; c < 26; c++) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = "bandpass";
+            filter.frequency.value = 950 + Math.random() * 1400;
+            filter.Q.value = 1.4;
+
+            const gain = this.ctx.createGain();
+            const startTime = now + 0.25 + c * 0.085 + Math.random() * 0.04;
+            gain.gain.setValueAtTime(0.11 + Math.random() * 0.07, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.11);
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(startTime);
+          }
+        } catch (err) {}
+      }
+    }
+
+    /* =====================================================================
+       3. ARENA BALAP 3D (THREE.JS)
+       - Jalan perspektif memanjang ke horizon, rumput, pohon, awan, garis FINISH
+       - 4 Mobil 3D di 4 jalur dengan roda berputar, getaran mesin, dan api BOOST
+       - Kamera dapat digeser sedikit dengan drag mouse/sentuhan di area 3D
+       ===================================================================== */
+    class RaceScene3D {
+      constructor(container) {
+        this.container = container;
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.Fog(0xbbe6fd, 58, 175);
+
+        const w = Math.max(container.clientWidth, 1);
+        const h = Math.max(container.clientHeight, 1);
+
+        this.camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 240);
+        this.baseCamPos = { x: 0, y: 7.4, z: 16.2 };
+        this.camOffset = { x: 0, y: 0 };
+        this.camera.position.set(this.baseCamPos.x, this.baseCamPos.y, this.baseCamPos.z);
+        this.camera.lookAt(0, 1.3, -24);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setSize(w, h, false);
+        container.appendChild(this.renderer.domElement);
+
+        this.roadLines = [];
+        this.curbSegments = [];
+        this.trees = [];
+        this.clouds = [];
+        this.carMeshes = [];
+        this.finishGroup = null;
+
+        this.setupLights();
+        this.buildEnvironment();
+        this.buildFinishGate();
+        this.buildCars();
+        this.setupCameraDrag();
+      }
+
+      setupLights() {
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x22c55e, 0.92);
+        this.scene.add(hemi);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+        sunLight.position.set(22, 36, 18);
+        this.scene.add(sunLight);
+
+        // Matahari cerah di langit horizon
+        const sunGeo = new THREE.SphereGeometry(5.5, 20, 20);
+        const sunMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+        sunMesh.position.set(-28, 30, -140);
+        this.scene.add(sunMesh);
+      }
+
+      createCheckerTexture(cols, rows) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+        const cw = canvas.width / cols;
+        const ch = canvas.height / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#111827";
+            ctx.fillRect(c * cw, r * ch, cw, ch);
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      createFinishBannerTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        // Kotak-kotak hitam putih di pinggir atas & bawah
+        const sq = 16;
+        for (let x = 0; x < 512; x += sq) {
+          ctx.fillStyle = (x / sq) % 2 === 0 ? "#ffffff" : "#111827";
+          ctx.fillRect(x, 0, sq, 22);
+          ctx.fillStyle = (x / sq) % 2 === 1 ? "#ffffff" : "#111827";
+          ctx.fillRect(x, 106, sq, 22);
+        }
+        // Tengah merah cerah + tulisan FINISH
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(0, 22, 512, 84);
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "900 68px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("FINISH", 256, 67);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      buildEnvironment() {
+        // Rumput hijau kiri dan kanan memanjang ke horizon
+        const grassGeo = new THREE.PlaneGeometry(260, 260);
+        const grassMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
+        const grass = new THREE.Mesh(grassGeo, grassMat);
+        grass.rotation.x = -Math.PI / 2;
+        grass.position.set(0, -0.05, -80);
+        this.scene.add(grass);
+
+        // Jalan aspal 4 jalur
+        const roadGeo = new THREE.PlaneGeometry(12.2, 260);
+        const roadMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0, -80);
+        this.scene.add(road);
+
+        // Garis tepi putih solid kiri & kanan
+        const edgeGeo = new THREE.PlaneGeometry(0.28, 260);
+        const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        [-5.85, 5.85].forEach((xPos) => {
+          const edge = new THREE.Mesh(edgeGeo, whiteMat);
+          edge.rotation.x = -Math.PI / 2;
+          edge.position.set(xPos, 0.02, -80);
+          this.scene.add(edge);
+        });
+
+        // Garis putus-putus pembatas 4 jalur (bergerak terus ke belakang)
+        const dashGeo = new THREE.PlaneGeometry(0.22, 3.8);
+        const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+        const dividerXs = [-2.8, 0, 2.8];
+        for (let z = 18; z >= -160; z -= 8.5) {
+          dividerXs.forEach((xPos) => {
+            const dash = new THREE.Mesh(dashGeo, dashMat);
+            dash.rotation.x = -Math.PI / 2;
+            dash.position.set(xPos, 0.025, z);
+            this.scene.add(dash);
+            this.roadLines.push(dash);
+          });
+        }
+
+        // Kerb merah-putih balapan di sisi kiri dan kanan jalan
+        const curbGeo = new THREE.BoxGeometry(0.55, 0.16, 4.0);
+        const redMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+        const whiteCurbMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+        let toggle = 0;
+        for (let z = 20; z >= -160; z -= 4.2) {
+          const mat = toggle % 2 === 0 ? redMat : whiteCurbMat;
+          [-6.35, 6.35].forEach((xPos) => {
+            const curb = new THREE.Mesh(curbGeo, mat);
+            curb.position.set(xPos, 0.06, z);
+            this.scene.add(curb);
+            this.curbSegments.push(curb);
+          });
+          toggle++;
+        }
+
+        // Pohon rindang di sisi kiri dan kanan (bergerak terus)
+        const trunkMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+        const leafMat1 = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+        const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x15803d });
+
+        for (let i = 0; i < 34; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const tree = new THREE.Group();
+
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.1, 7), trunkMat);
+          trunk.position.y = 1.05;
+          tree.add(trunk);
+
+          const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(1.85, 3.2, 8), leafMat1);
+          foliage1.position.y = 3.1;
+          tree.add(foliage1);
+
+          const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(1.35, 2.5, 8), leafMat2);
+          foliage2.position.y = 4.6;
+          tree.add(foliage2);
+
+          const xPos = side * (8.8 + (i % 5) * 3.1 + Math.random() * 1.4);
+          const zPos = 18 - (i * 5.2);
+          const scale = 0.85 + (i % 3) * 0.22;
+          tree.scale.set(scale, scale, scale);
+          tree.position.set(xPos, 0, zPos);
+
+          this.scene.add(tree);
+          this.trees.push(tree);
+        }
+
+        // Awan putih cerah di langit
+        const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        for (let i = 0; i < 12; i++) {
+          const cloud = new THREE.Group();
+          const puff1 = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 10), cloudMat);
+          const puff2 = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 10), cloudMat);
+          puff2.position.set(1.8, -0.25, 0.2);
+          const puff3 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 10), cloudMat);
+          puff3.position.set(-1.7, -0.3, -0.1);
+          cloud.add(puff1, puff2, puff3);
+
+          cloud.position.set(
+            (Math.random() - 0.5) * 80,
+            15 + Math.random() * 12,
+            -25 - i * 12
+          );
+          const s = 0.9 + Math.random() * 0.7;
+          cloud.scale.set(s * 1.3, s * 0.75, s);
+          this.scene.add(cloud);
+          this.clouds.push(cloud);
+        }
+      }
+
+      buildFinishGate() {
+        const group = new THREE.Group();
+
+        // Garis kotak-kotak hitam putih di aspal
+        const stripGeo = new THREE.PlaneGeometry(12.2, 2.4);
+        const stripMat = new THREE.MeshBasicMaterial({ map: this.createCheckerTexture(12, 2) });
+        const strip = new THREE.Mesh(stripGeo, stripMat);
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.y = 0.04;
+        group.add(strip);
+
+        // Tiang kiri & kanan gerbang FINISH
+        const pillarGeo = new THREE.CylinderGeometry(0.32, 0.36, 7.6, 10);
+        const pillarMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+        [-6.5, 6.5].forEach((x) => {
+          const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+          pillar.position.set(x, 3.8, 0);
+          group.add(pillar);
+        });
+
+        // Spanduk FINISH melintang di atas jalan
+        const bannerGeo = new THREE.BoxGeometry(13.8, 2.0, 0.35);
+        const bannerMat = new THREE.MeshBasicMaterial({ map: this.createFinishBannerTexture() });
+        const banner = new THREE.Mesh(bannerGeo, bannerMat);
+        banner.position.set(0, 6.6, 0);
+        group.add(banner);
+
+        group.position.set(0, 0, -155);
+        this.scene.add(group);
+        this.finishGroup = group;
+      }
+
+      buildSingleCar(colorHex) {
+        const car = new THREE.Group();
+
+        const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
+        const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        const glassMat = new THREE.MeshLambertMaterial({ color: 0xbae6fd });
+        const wheelMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+        const rimMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+        const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+        // Bodi utama mobil
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 3.55), bodyMat);
+        chassis.position.y = 0.68;
+        car.add(chassis);
+
+        // Kabin mobil
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.62, 1.75), bodyMat);
+        cabin.position.set(0, 1.24, 0.12);
+        car.add(cabin);
+
+        // Kaca belakang & depan
+        const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.44, 0.08), glassMat);
+        rearGlass.position.set(0, 1.25, 1.01);
+        car.add(rearGlass);
+
+        const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.44, 0.08), glassMat);
+        frontGlass.position.set(0, 1.25, -0.77);
+        car.add(frontGlass);
+
+        // Spoiler balap belakang
+        const spoilerWing = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 0.4), darkMat);
+        spoilerWing.position.set(0, 1.24, 1.56);
+        car.add(spoilerWing);
+
+        [-0.58, 0.58].forEach((sx) => {
+          const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.16), darkMat);
+          strut.position.set(sx, 1.08, 1.55);
+          car.add(strut);
+        });
+
+        // Lampu rem belakang (merah) & lampu depan (kuning)
+        [-0.62, 0.62].forEach((lx) => {
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.08), tailLightMat);
+          tl.position.set(lx, 0.72, 1.78);
+          car.add(tl);
+
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), headLightMat);
+          hl.position.set(lx, 0.68, -1.78);
+          car.add(hl);
+        });
+
+        // Knalpot ganda
+        const pipeGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.3, 8);
+        [-0.36, 0.36].forEach((px) => {
+          const pipe = new THREE.Mesh(pipeGeo, darkMat);
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(px, 0.44, 1.82);
+          car.add(pipe);
+        });
+
+        // 4 Roda berputar
+        const wheels = [];
+        const wheelPositions = [
+          [-0.98, 0.38, -1.05],
+          [ 0.98, 0.38, -1.05],
+          [-0.98, 0.38,  1.05],
+          [ 0.98, 0.38,  1.05]
+        ];
+        wheelPositions.forEach(([wx, wy, wz]) => {
+          const wheelGroup = new THREE.Group();
+          const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14), wheelMat);
+          tire.rotation.z = Math.PI / 2;
+          wheelGroup.add(tire);
+
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 8), rimMat);
+          rim.rotation.z = Math.PI / 2;
+          wheelGroup.add(rim);
+
+          wheelGroup.position.set(wx, wy, wz);
+          car.add(wheelGroup);
+          wheels.push(wheelGroup);
+        });
+
+        // Api BOOST di belakang knalpot (muncul besar saat jawaban benar!)
+        const flameGroup = new THREE.Group();
+        const outerFlameMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 });
+        const innerFlameMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.96 });
+
+        [-0.36, 0.36].forEach((fx) => {
+          const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.75, 10), outerFlameMat);
+          outerCone.rotation.x = Math.PI / 2;
+          outerCone.position.set(fx, 0.46, 2.68);
+          flameGroup.add(outerCone);
+
+          const innerCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.15, 8), innerFlameMat);
+          innerCone.rotation.x = Math.PI / 2;
+          innerCone.position.set(fx, 0.46, 2.45);
+          flameGroup.add(innerCone);
+        });
+        flameGroup.visible = false;
+        car.add(flameGroup);
+
+        return { mesh: car, wheels, flameGroup };
+      }
+
+      buildCars() {
+        GROUP_CONFIG.forEach((cfg) => {
+          const carObj = this.buildSingleCar(cfg.colorHex);
+          carObj.mesh.position.set(cfg.laneX, 0, 5.2);
+          this.scene.add(carObj.mesh);
+          this.carMeshes.push(carObj);
+        });
+      }
+
+      setupCameraDrag() {
+        let dragging = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        this.container.addEventListener("mousedown", (e) => {
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+        });
+
+        window.addEventListener("mousemove", (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          this.camOffset.x = Math.max(-5.5, Math.min(5.5, this.camOffset.x - dx * 0.025));
+          this.camOffset.y = Math.max(-2.2, Math.min(4.0, this.camOffset.y + dy * 0.02));
+        });
+
+        window.addEventListener("mouseup", () => {
+          dragging = false;
+        });
+      }
+
+      resize() {
+        const w = Math.max(this.container.clientWidth, 1);
+        const h = Math.max(this.container.clientHeight, 1);
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h, false);
+      }
+
+      // Hitung posisi layar 2D tepat di atas mobil 3D untuk efek teks melayang
+      getCarScreenPos(index) {
+        const carObj = this.carMeshes[index];
+        if (!carObj) return { x: 50, y: 50 };
+        const pos = carObj.mesh.position.clone();
+        pos.y += 2.3;
+        pos.project(this.camera);
+        const w = this.container.clientWidth;
+        const h = this.container.clientHeight;
+        return {
+          x: (pos.x * 0.5 + 0.5) * w,
+          y: (-pos.y * 0.5 + 0.5) * h
+        };
+      }
+
+      update(dt, elapsed, carsState, worldScrollSpeed, leaderDistance) {
+        // 1. Garis jalan bergerak terus ke belakang
+        const scrollStep = worldScrollSpeed * dt;
+        for (let i = 0; i < this.roadLines.length; i++) {
+          const line = this.roadLines[i];
+          line.position.z += scrollStep;
+          if (line.position.z > 20) line.position.z -= 178.5;
+        }
+
+        // 2. Kerb tepi jalan bergerak terus
+        for (let i = 0; i < this.curbSegments.length; i++) {
+          const curb = this.curbSegments[i];
+          curb.position.z += scrollStep;
+          if (curb.position.z > 22) curb.position.z -= 180.6;
+        }
+
+        // 3. Pohon bergerak terus
+        for (let i = 0; i < this.trees.length; i++) {
+          const tree = this.trees[i];
+          tree.position.z += scrollStep;
+          if (tree.position.z > 22) {
+            tree.position.z -= 176.8;
+          }
+        }
+
+        // 4. Awan melayang pelan di langit
+        for (let i = 0; i < this.clouds.length; i++) {
+          const cloud = this.clouds[i];
+          cloud.position.z += scrollStep * 0.14;
+          cloud.position.x += Math.sin(elapsed * 0.25 + i) * dt * 0.45;
+          if (cloud.position.z > 10) {
+            cloud.position.z -= 155;
+          }
+        }
+
+        // 5. Posisi garis FINISH mendekat di ujung jalan sesuai jarak pemimpin balapan
+        if (this.finishGroup) {
+          const remaining = RACE_FINISH_DISTANCE - leaderDistance;
+          // Tetap terlihat di ujung horizon lalu makin mendekat secara dramatis saat < 260m
+          const finishZ = Math.max(-165, Math.min(10, 4.0 - remaining * 0.62));
+          this.finishGroup.position.z = finishZ;
+        }
+
+        // 6. Posisi relatif 4 mobil saling salip + getaran mesin + roda berputar + api BOOST
+        const avgDist = carsState.reduce((sum, c) => sum + c.distance, 0) / carsState.length;
+
+        carsState.forEach((c, idx) => {
+          const obj = this.carMeshes[idx];
+          if (!obj) return;
+
+          // Mobil yang unggul maju lebih ke depan (z lebih negatif), yang tertinggal agak belakang
+          const relDelta = c.distance - avgDist;
+          const targetZ = Math.max(-13.5, Math.min(9.5, 4.6 - relDelta * 0.28));
+          obj.mesh.position.z += (targetZ - obj.mesh.position.z) * Math.min(1, dt * 6.5);
+
+          // Getaran mesin terus-menerus + goyangan kecil
+          const vibFreq = c.boostTimer > 0 ? 48 : (c.slowTimer > 0 ? 18 : 30);
+          const vibAmp = c.boostTimer > 0 ? 0.055 : 0.032;
+          obj.mesh.position.y = Math.abs(Math.sin(elapsed * vibFreq + idx * 1.7)) * vibAmp;
+          obj.mesh.rotation.z = Math.sin(elapsed * 6.5 + idx * 2.1) * (c.slowTimer > 0 ? 0.055 : 0.018);
+
+          // Putaran 4 roda sesuai kecepatan mobil
+          const wheelSpin = c.currentSpeed * dt * 0.65;
+          obj.wheels.forEach((w) => {
+            w.rotation.x -= wheelSpin;
+          });
+
+          // Api knalpot BOOST 3 detik
+          if (c.boostTimer > 0) {
+            obj.flameGroup.visible = true;
+            const flicker = 0.85 + Math.sin(elapsed * 55 + idx) * 0.35;
+            obj.flameGroup.scale.set(1, 1, flicker);
+          } else {
+            obj.flameGroup.visible = false;
+          }
+        });
+
+        // Kamera halus mengikuti sedikit offset drag pengguna
+        this.camera.position.set(
+          this.baseCamPos.x + this.camOffset.x,
+          this.baseCamPos.y + this.camOffset.y,
+          this.baseCamPos.z
+        );
+        this.camera.lookAt(this.camOffset.x * 0.25, 1.35, -24);
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    /* =====================================================================
+       4. PENGENDALI UTAMA GAME (MULTI-TOUCH 4 ORANG, REBUTAN, PODIUM)
+       ===================================================================== */
+    class QuizRaceGame {
+      constructor() {
+        this.sound = new SoundManager();
+        this.scene3D = new RaceScene3D(document.getElementById("canvas-container"));
+        this.fxLayer = document.getElementById("floating-fx");
+        this.scoreTbody = document.getElementById("score-tbody");
+        this.quizGrid = document.getElementById("quiz-grid");
+        this.startOverlay = document.getElementById("start-overlay");
+        this.podiumModal = document.getElementById("podium-modal");
+
+        // Status: "demo" (mobil sudah jalan saat halaman dibuka), "racing", "finished"
+        this.mode = "demo";
+        this.lastTime = performance.now();
+        this.elapsed = 0;
+
+        // State tiap group (4 group independen)
+        this.groups = [];
+        this.cardEls = [];
+        this.confettiParticles = [];
+        this.confettiActive = false;
+
+        this.initGroupsState();
+        this.buildQuizCardsDOM();
+        this.renderScoreboard();
+        this.bindGlobalControls();
+        this.preventTouchZoomAndScroll();
+
+        // Mulai ResizeObserver agar 3D selalu pas saat layar/orientasi berubah
+        window.addEventListener("resize", () => this.scene3D.resize());
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(() => this.scene3D.resize());
+          ro.observe(document.getElementById("stage-area"));
+        }
+      }
+
+      shuffleIndices(len) {
+        const arr = Array.from({ length: len }, (_, i) => i);
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      initGroupsState() {
+        this.groups = GROUP_CONFIG.map((cfg, i) => ({
+          id: cfg.id,
+          name: cfg.name,
+          short: cfg.short,
+          cssColor: cfg.cssColor,
+          baseSpeed: cfg.baseSpeed,
+          currentSpeed: cfg.baseSpeed,
+          distance: 0,
+          correct: 0,
+          score: 0,
+          boostTimer: 0,
+          slowTimer: 0,
+          lockedUntil: 0, // hanya mencegah klik ganda tak sengaja 280ms pada group yang sama
+          phaseOffset: i * 1.65 + Math.random() * 1.5,
+          deck: this.shuffleIndices(QUESTIONS.length),
+          deckPos: 0,
+          currentQuestionIdx: 0
+        }));
+
+        // Setiap group langsung dapat soal acak sendiri-sendiri
+        this.groups.forEach((g) => {
+          g.currentQuestionIdx = g.deck[0];
+        });
+      }
+
+      buildQuizCardsDOM() {
+        this.quizGrid.innerHTML = "";
+        this.cardEls = [];
+
+        this.groups.forEach((g, gIdx) => {
+          const card = document.createElement("div");
+          card.className = "group-card";
+          card.dataset.group = String(gIdx);
+
+          card.innerHTML = `
+            <div class="group-header">
+              <div class="group-name">🚗 ${g.short}</div>
+              <div class="group-status" id="status-${gIdx}">MELAJU</div>
+            </div>
+            <div class="question-box">
+              <div class="question-text" id="qtext-${gIdx}"></div>
+            </div>
+            <div class="options-grid" id="opts-${gIdx}">
+              ${LETTERS.map((ltr, optIdx) => `
+                <button type="button" class="option-btn" data-group="${gIdx}" data-opt="${optIdx}">
+                  <span class="opt-letter l-${optIdx}">${ltr}</span>
+                  <span class="opt-label" id="olabel-${gIdx}-${optIdx}"></span>
+                </button>
+              `).join("")}
+            </div>
+          `;
+
+          this.quizGrid.appendChild(card);
+
+          // Pasang event MULTI-TOUCH (touchstart + pointerdown) per tombol secara independen!
+          const btns = card.querySelectorAll(".option-btn");
+          btns.forEach((btn) => {
+            const optIdx = Number(btn.dataset.opt);
+
+            // Multi-touch untuk iPad, HP, dan layar sentuh proyektor/PID (4 jari bareng!)
+            btn.addEventListener("touchstart", (e) => {
+              e.preventDefault();
+              this.handleAnswer(gIdx, optIdx, btn);
+            }, { passive: false });
+
+            // Pointer event untuk mouse, stylus, dan layar sentuh modern
+            btn.addEventListener("pointerdown", (e) => {
+              if (e.pointerType !== "touch") {
+                e.preventDefault();
+                this.handleAnswer(gIdx, optIdx, btn);
+              }
+            });
+          });
+
+          this.cardEls.push({
+            card,
+            statusEl: card.querySelector(`#status-${gIdx}`),
+            qTextEl: card.querySelector(`#qtext-${gIdx}`),
+            optBtns: Array.from(btns),
+            optLabels: LETTERS.map((_, optIdx) => card.querySelector(`#olabel-${gIdx}-${optIdx}`))
+          });
+
+          this.renderGroupQuestion(gIdx);
+        });
+      }
+
+      renderGroupQuestion(gIdx) {
+        const g = this.groups[gIdx];
+        const qObj = QUESTIONS[g.currentQuestionIdx];
+        const els = this.cardEls[gIdx];
+        if (!els || !qObj) return;
+
+        els.qTextEl.textContent = qObj.q;
+        qObj.options.forEach((optText, idx) => {
+          els.optLabels[idx].textContent = optText;
+        });
+      }
+
+      nextQuestionForGroup(gIdx) {
+        const g = this.groups[gIdx];
+        g.deckPos++;
+        if (g.deckPos >= g.deck.length) {
+          g.deck = this.shuffleIndices(QUESTIONS.length);
+          g.deckPos = 0;
+        }
+        g.currentQuestionIdx = g.deck[g.deckPos];
+        this.renderGroupQuestion(gIdx);
+      }
+
+      handleAnswer(gIdx, optIdx, btnEl) {
+        // Jika modal mulai masih terbuka dan anak langsung pencet soal, langsung mulai lomba!
+        if (this.mode === "demo") {
+          this.startRace();
+        }
+        if (this.mode !== "racing") return;
+
+        // Pastikan suara aktif setelah interaksi pengguna
+        this.sound.unlockAndStartEngine();
+
+        const now = performance.now();
+        const g = this.groups[gIdx];
+
+        // Debounce singkat HANYA untuk group yang sama (group lain 100% TIDAK terkunci!)
+        if (now < g.lockedUntil) return;
+        g.lockedUntil = now + 260;
+
+        const qObj = QUESTIONS[g.currentQuestionIdx];
+        const isCorrect = optIdx === qObj.correct;
+
+        if (isCorrect) {
+          // BENAR: BOOST 3 detik, kecepatan 3x, api knalpot, +100, suara yeay!
+          g.correct += 1;
+          g.score += 100;
+          g.boostTimer = 3.0;
+          g.slowTimer = 0;
+
+          btnEl.classList.add("flash-correct");
+          this.sound.playCorrect();
+          this.spawnFloatingFX(gIdx, "🔥 HEBAT! +100", "correct");
+        } else {
+          // SALAH: MELAMBAT 2 detik, kecepatan setengah, tetap jalan pelan, suara tutt!
+          g.slowTimer = 2.0;
+          g.boostTimer = 0;
+
+          btnEl.classList.add("flash-wrong");
+          this.sound.playWrong();
+          this.spawnFloatingFX(gIdx, "🐢 COBA LAGI!", "wrong");
+        }
+
+        this.renderScoreboard();
+        this.updateGroupStatusUI(gIdx);
+
+        // Segera tampilkan soal berikutnya untuk group ini tanpa mengganggu group lain
+        setTimeout(() => {
+          btnEl.classList.remove("flash-correct", "flash-wrong");
+          if (this.mode === "racing") {
+            this.nextQuestionForGroup(gIdx);
+          }
+        }, 230);
+      }
+
+      spawnFloatingFX(gIdx, text, type) {
+        const pos = this.scene3D.getCarScreenPos(gIdx);
+        const div = document.createElement("div");
+        div.className = `fx-popup ${type}`;
+        div.textContent = text;
+        div.style.left = `${Math.max(60, Math.min(this.fxLayer.clientWidth - 60, pos.x))}px`;
+        div.style.top = `${Math.max(36, Math.min(this.fxLayer.clientHeight - 20, pos.y))}px`;
+        this.fxLayer.appendChild(div);
+
+        setTimeout(() => {
+          if (div.parentNode) div.parentNode.removeChild(div);
+        }, 1260);
+      }
+
+      updateGroupStatusUI(gIdx) {
+        const g = this.groups[gIdx];
+        const els = this.cardEls[gIdx];
+        if (!els) return;
+
+        els.card.classList.remove("boosting", "slowed");
+        els.statusEl.classList.remove("boost-badge", "slow-badge");
+
+        if (g.boostTimer > 0) {
+          els.card.classList.add("boosting");
+          els.statusEl.classList.add("boost-badge");
+          els.statusEl.textContent = `🔥 NGEBUT! ${Math.ceil(g.boostTimer)}d`;
+        } else if (g.slowTimer > 0) {
+          els.card.classList.add("slowed");
+          els.statusEl.classList.add("slow-badge");
+          els.statusEl.textContent = `🐢 PELAN ${Math.ceil(g.slowTimer)}d`;
+        } else {
+          els.statusEl.textContent = "💨 MELAJU";
+        }
+      }
+
+      renderScoreboard() {
+        this.scoreTbody.innerHTML = this.groups.map((g) => `
+          <tr>
+            <td><span class="score-dot" style="background:${g.cssColor};"></span>${g.name}</td>
+            <td>${g.correct}</td>
+            <td>${g.score}</td>
+          </tr>
+        `).join("");
+      }
+
+      startRace() {
+        this.startOverlay.classList.add("hidden");
+        this.podiumModal.classList.add("hidden");
+        this.stopConfetti();
+
+        // Reset jarak & skor ke awal secara adil, lalu langsung melaju
+        this.initGroupsState();
+        this.groups.forEach((_, idx) => {
+          this.renderGroupQuestion(idx);
+          this.updateGroupStatusUI(idx);
+        });
+        this.renderScoreboard();
+
+        this.mode = "racing";
+        this.sound.unlockAndStartEngine();
+      }
+
+      finishRace() {
+        if (this.mode === "finished") return;
+        this.mode = "finished";
+        this.sound.stopEngine();
+        this.sound.playFinishApplause();
+
+        // Urutkan juara berdasarkan jarak tempuh lalu skor
+        const ranked = [...this.groups].sort((a, b) => {
+          if (Math.abs(b.distance - a.distance) > 1) return b.distance - a.distance;
+          return b.score - a.score;
+        });
+
+        const first = ranked[0];
+        const second = ranked[1];
+        const third = ranked[2];
+        const fourth = ranked[3];
+
+        const podiumWrap = document.getElementById("podium-wrap");
+        podiumWrap.innerHTML = `
+          <div class="podium-slot">
+            <div class="podium-medal">🥈</div>
+            <div class="podium-group-name">🚗 ${second.name}</div>
+            <div class="podium-score-info">Benar: ${second.correct} • ${second.score}</div>
+            <div class="podium-block podium-2">JUARA 2</div>
+          </div>
+          <div class="podium-slot">
+            <div class="podium-medal">🏆</div>
+            <div class="podium-group-name">🚗 ${first.name}</div>
+            <div class="podium-score-info">Benar: ${first.correct} • ${first.score}</div>
+            <div class="podium-block podium-1">JUARA 1</div>
+          </div>
+          <div class="podium-slot">
+            <div class="podium-medal">🥉</div>
+            <div class="podium-group-name">🚗 ${third.name}</div>
+            <div class="podium-score-info">Benar: ${third.correct} • ${third.score}</div>
+            <div class="podium-block podium-3">JUARA 3</div>
+          </div>
+        `;
+
+        document.getElementById("podium-fourth").textContent =
+          `👏 Semangat Group ${fourth.name}! (Benar: ${fourth.correct} • Skor: ${fourth.score})`;
+
+        this.podiumModal.classList.remove("hidden");
+        this.startConfetti();
+      }
+
+      bindGlobalControls() {
+        const btnStart = document.getElementById("btn-start");
+        const btnPlayAgain = document.getElementById("btn-play-again");
+        const btnResetTop = document.getElementById("btn-reset-top");
+        const btnSound = document.getElementById("btn-sound");
+
+        btnStart.addEventListener("click", () => this.startRace());
+        btnPlayAgain.addEventListener("click", () => this.startRace());
+        btnResetTop.addEventListener("click", () => this.startRace());
+
+        btnSound.addEventListener("click", () => {
+          const isOn = this.sound.toggle();
+          btnSound.textContent = isOn ? "🔊 SUARA ON" : "🔇 SUARA OFF";
+          btnSound.classList.toggle("muted", !isOn);
+        });
+      }
+
+      // Cegah zoom cubit & scroll tak sengaja di iPad/HP
+      preventTouchZoomAndScroll() {
+        document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+        document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+        document.addEventListener("touchmove", (e) => {
+          e.preventDefault();
+        }, { passive: false });
+      }
+
+      // Efek Confetti Podium Juara
+      startConfetti() {
+        const canvas = document.getElementById("confetti-canvas");
+        canvas.style.display = "block";
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const colors = ["#facc15", "#22c55e", "#f97316", "#3b82f6", "#ec4899", "#a855f7"];
+        this.confettiParticles = Array.from({ length: 110 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * -canvas.height,
+          w: 7 + Math.random() * 7,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 120,
+          vy: 140 + Math.random() * 190,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 8,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        }));
+        this.confettiActive = true;
+      }
+
+      stopConfetti() {
+        this.confettiActive = false;
+        const canvas = document.getElementById("confetti-canvas");
+        canvas.style.display = "none";
+      }
+
+      updateConfetti(dt) {
+        if (!this.confettiActive) return;
+        const canvas = document.getElementById("confetti-canvas");
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        this.confettiParticles.forEach((p) => {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vrot * dt;
+          if (p.y > canvas.height + 20) {
+            p.y = -20;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+      }
+
+      // Loop animasi utama requestAnimationFrame — mobil SELALU melaju otomatis!
+      loop = (now) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+        this.lastTime = now;
+        this.elapsed += dt;
+
+        let maxDist = 0;
+        let totalSpeedRatio = 0;
+
+        this.groups.forEach((g, idx) => {
+          // Variasi kecepatan alami agar ke-4 mobil tampak saling salip
+          const naturalWave = Math.sin(this.elapsed * 0.95 + g.phaseOffset) * 2.1 +
+                              Math.cos(this.elapsed * 0.42 + idx * 2.3) * 1.1;
+
+          let speedMultiplier = 1.0;
+
+          if (this.mode === "racing") {
+            const prevBoost = g.boostTimer;
+            const prevSlow = g.slowTimer;
+
+            if (g.boostTimer > 0) {
+              g.boostTimer = Math.max(0, g.boostTimer - dt);
+              speedMultiplier = 3.0; // NGEBUT 3x lipat selama 3 detik
+            } else if (g.slowTimer > 0) {
+              g.slowTimer = Math.max(0, g.slowTimer - dt);
+              speedMultiplier = 0.5; // MELAMBAT setengah selama 2 detik, TIDAK berhenti total
+            }
+
+            // Perbarui badge status bila timer berubah detik / selesai
+            if (Math.ceil(prevBoost) !== Math.ceil(g.boostTimer) || Math.ceil(prevSlow) !== Math.ceil(g.slowTimer)) {
+              this.updateGroupStatusUI(idx);
+            }
+          }
+
+          g.currentSpeed = Math.max(6.5, (g.baseSpeed + naturalWave) * speedMultiplier);
+          totalSpeedRatio += g.currentSpeed / g.baseSpeed;
+
+          if (this.mode === "racing") {
+            g.distance += g.currentSpeed * dt;
+            if (g.distance > maxDist) maxDist = g.distance;
+          } else if (this.mode === "demo") {
+            // Mode awal sebelum tombol MULAI ditekan: mobil tetap melaju dan saling salip terus!
+            g.distance = 20 + Math.sin(this.elapsed * 0.8 + g.phaseOffset) * 14;
+          }
+
+          // Perbarui penanda progres mobil menuju FINISH
+          const marker = document.getElementById(`prog-${idx}`);
+          if (marker) {
+            const pct = this.mode === "demo"
+              ? 4 + idx * 1.5
+              : Math.min(100, (g.distance / RACE_FINISH_DISTANCE) * 100);
+            marker.style.left = `${pct}%`;
+          }
+        });
+
+        const avgSpeedRatio = totalSpeedRatio / this.groups.length;
+        const worldScrollSpeed = this.mode === "finished" ? 14 : (28 * avgSpeedRatio);
+
+        // Update nada suara mesin secara halus
+        if (this.mode === "racing") {
+          this.sound.updateEnginePitch(avgSpeedRatio);
+        }
+
+        // Render arena 3D
+        this.scene3D.update(dt, this.elapsed, this.groups, worldScrollSpeed, this.mode === "racing" ? maxDist : 0);
+
+        // Cek apakah mobil terdepan sudah mencapai garis FINISH
+        if (this.mode === "racing" && maxDist >= RACE_FINISH_DISTANCE) {
+          this.finishRace();
+        }
+
+        // Update confetti jika sedang merayakan juara
+        this.updateConfetti(dt);
+
+        requestAnimationFrame(this.loop);
+      };
+
+      start() {
+        this.lastTime = performance.now();
+        requestAnimationFrame(this.loop);
+      }
+    }
+
+    // Mulai game segera setelah halaman dimuat
+    window.onload = function () {
+      try {
+        const game = new QuizRaceGame();
+        game.start();
+      } catch (err) {
+        console.error("Gagal memuat game 3D:", err);
+      }
+    };
+  </script>
+</body>
+</html>
